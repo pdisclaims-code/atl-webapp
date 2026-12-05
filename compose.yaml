@@ -1,0 +1,58 @@
+services:
+  # Erzeugt beim ersten Start ein zufälliges DB-Passwort im Volume db-secret.
+  # Bei weiteren Starts bleibt das bestehende Passwort unverändert.
+  db-secret-init:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        f=/run/db-secret/db_password
+        if [ -s "$$f" ]; then
+          echo "DB-Passwort vorhanden, wird weiterverwendet."
+        else
+          tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 > "$$f.tmp"
+          chmod 0444 "$$f.tmp"
+          mv "$$f.tmp" "$$f"
+          echo "Neues DB-Passwort erzeugt."
+        fi
+    volumes:
+      - db-secret:/run/db-secret
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: atl
+      POSTGRES_DB: atl
+      POSTGRES_PASSWORD_FILE: /run/db-secret/db_password
+    volumes:
+      - db-secret:/run/db-secret:ro
+    depends_on:
+      db-secret-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: atl
+      PGDATABASE: atl
+      DB_PASSWORD_FILE: /run/db-secret/db_password
+    volumes:
+      - db-secret:/run/db-secret:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db-secret-init:
+        condition: service_completed_successfully
+      db:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  db-secret:
