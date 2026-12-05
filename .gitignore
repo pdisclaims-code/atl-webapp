@@ -1,0 +1,11 @@
+# Abhängigkeiten
+node_modules/
+
+# Lokale Secrets
+.env
+
+# macOS
+.DS_Store
+
+# Logs
+npm-debug.log*
