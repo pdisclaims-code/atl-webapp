@@ -1,15 +1,22 @@
 const express = require("express");
+const { besucherZaehlen } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Wird später beim Docker-Build auf den Commit-Hash gesetzt.
+// Wird beim Docker-Build auf den Commit-Hash gesetzt.
 const VERSION = process.env.APP_VERSION || "dev";
 
-app.get("/", (req, res) => {
-  // Platzhalter: Besucherzähler und DB-Status kommen in T1.2 aus der Datenbank.
-  const besucher = 0;
-  const dbStatus = "nicht verbunden";
+app.get("/", async (req, res) => {
+  let besucher = "unbekannt";
+  let dbStatus = "nicht verbunden";
+
+  try {
+    besucher = await besucherZaehlen();
+    dbStatus = "verbunden";
+  } catch (err) {
+    console.error("DB nicht erreichbar:", err.message);
+  }
 
   const zeile = `Hallo von Patrick – Besucher Nr. ${besucher} – DB: ${dbStatus} – Version: ${VERSION}`;
 
