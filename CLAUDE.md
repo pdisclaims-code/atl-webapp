@@ -18,8 +18,10 @@ Projekt: ATL-Webapp im Modul Applications Engineering
 ## 3. Sicherheit
 - **Niemals** Passwörter, Tokens, API-Keys oder andere Secrets in Dateien
   schreiben, die ins Git-Repository kommen.
-- Secrets gehören in eine lokale `.env` (steht in `.gitignore`) bzw. in
-  GitHub Secrets. Im Repository liegt höchstens eine `.env.example` mit Platzhaltern.
+- Das DB-Passwort wird beim ersten Start automatisch erzeugt (Hilfscontainer
+  `db-secret-init`) und liegt nur im Docker-Volume `db-secret`. Eine `.env` ist
+  nicht nötig.
+- Secrets für GitHub Actions kommen, falls nötig, in GitHub Secrets.
 - Vor jedem Commit prüfen, dass keine Secrets enthalten sind.
 - **Nie `git push` ohne Patricks ausdrückliche Freigabe.**
 - Auch Commits nur nach Freigabe.
