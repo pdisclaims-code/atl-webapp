@@ -26,6 +26,41 @@ Bestimmte Version starten (Commit-Hash oder Versions-Tag, z. B. `v1.0.0`):
 APP_IMAGE_TAG=v1.0.0 docker compose up -d
 ```
 
+## Öffentlich erreichbar (optional)
+
+Standardmässig ist die App nur lokal unter http://localhost:3000 erreichbar.
+Wer sie bewusst öffentlich machen will, startet zusätzlich einen
+Cloudflare Quick Tunnel (Profil `tunnel`). Dafür ist weder ein Cloudflare-Konto
+noch ein Token nötig, und am Rechner wird kein Port geöffnet.
+
+Starten:
+
+```
+docker compose --profile tunnel up -d
+```
+
+Öffentliche URL anzeigen:
+
+```
+docker compose logs cloudflared | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com'
+```
+
+Stoppen (das Profil auch hier angeben, sonst läuft der Tunnel weiter):
+
+```
+docker compose --profile tunnel down
+```
+
+Hinweise:
+
+- Die URL bleibt gleich, solange der Container `cloudflared` läuft, auch wenn die
+  App neu gestartet oder aktualisiert wird.
+- Nach einem Neustart von Docker oder des Rechners oder nach `down` gibt es eine neue URL.
+- Quick Tunnels sind ein Gratis-Angebot von Cloudflare für Tests, ohne Garantie für
+  die Verfügbarkeit.
+- Der Tunnel erreicht nur die App. Die Datenbank liegt in einem internen Netz
+  (`backend`), das nur die App erreicht.
+
 ## Lokal aus dem Quellcode bauen
 
 ```
