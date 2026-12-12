@@ -1,0 +1,11 @@
+# Nur für den lokalen Build aus dem Quellcode, zusätzlich zu compose.yaml:
+#   APP_VERSION=$(git rev-parse --short HEAD) \
+#     docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# Das Image heisst atl-webapp:local und überschreibt nie das Image von ghcr.io.
+services:
+  app:
+    image: atl-webapp:local
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
