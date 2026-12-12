@@ -18,6 +18,8 @@ services:
         fi
     volumes:
       - db-secret:/run/db-secret
+    # Braucht kein Netz.
+    network_mode: none
 
   db:
     image: postgres:18-alpine
@@ -30,6 +32,8 @@ services:
     depends_on:
       db-secret-init:
         condition: service_completed_successfully
+    networks:
+      - backend
     restart: unless-stopped
 
   # Fertiges Image aus der Build-Pipeline (GitHub Actions).
@@ -52,7 +56,31 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_started
+    networks:
+      - frontend
+      - backend
     restart: unless-stopped
+
+  # Öffentlicher Zugang über einen Cloudflare Quick Tunnel (trycloudflare.com).
+  # Optional, startet nur mit: docker compose --profile tunnel up -d
+  # Kein Konto, kein Token, kein offener Port am Rechner (nur ausgehende Verbindung).
+  # Bewusst ohne depends_on: app, damit der Tunnel bei einem Neustart der App
+  # weiterläuft und die öffentliche URL gleich bleibt.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    command: ["tunnel", "--no-autoupdate", "--url", "http://app:3000"]
+    profiles:
+      - tunnel
+    networks:
+      - frontend
+    restart: unless-stopped
+
+networks:
+  # App und Tunnel. Der Tunnel erreicht nur die App.
+  frontend:
+  # App und Datenbank, ohne Verbindung nach aussen.
+  backend:
+    internal: true
 
 volumes:
   db-secret:
