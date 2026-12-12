@@ -6,10 +6,47 @@ ATL Applications Engineering – Webapp-Deployment mit KI
 Voraussetzung: Docker mit docker compose. Eine `.env` oder andere Vorbereitung ist nicht nötig.
 
 ```
-docker compose up -d --build
+docker compose up -d
 ```
 
+Compose lädt das fertige Image `ghcr.io/pdisclaims-code/atl-webapp:latest` von
+GitHub (für amd64 und arm64). Ein Build oder eine Anmeldung ist nicht nötig.
+
 Danach ist die App unter http://localhost:3000 erreichbar.
+
+Neuere Version holen:
+
+```
+docker compose pull && docker compose up -d
+```
+
+Bestimmte Version starten (Commit-Hash oder Versions-Tag, z. B. `v1.0.0`):
+
+```
+APP_IMAGE_TAG=v1.0.0 docker compose up -d
+```
+
+## Lokal aus dem Quellcode bauen
+
+```
+APP_VERSION=$(git rev-parse --short HEAD) docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+Das lokale Image heisst `atl-webapp:local` und überschreibt das Image von ghcr.io nicht.
+
+## Build-Pipeline
+
+GitHub Actions (`.github/workflows/build.yml`) baut das Image für `linux/amd64`
+und `linux/arm64` und pusht es nach `ghcr.io/pdisclaims-code/atl-webapp`:
+
+| Auslöser | Tags auf ghcr.io |
+|---|---|
+| Push auf `main` | kurzer Commit-Hash, `latest` |
+| Git-Tag `v*` (z. B. `v1.0.0`) | `v1.0.0`, kurzer Commit-Hash |
+| Pull Request | nur Build, kein Push |
+
+Der kurze Commit-Hash wird als `APP_VERSION` ins Image geschrieben und in der App angezeigt.
+Die Anmeldung an ghcr.io erfolgt nur mit dem eingebauten `GITHUB_TOKEN`.
 
 Stoppen:
 

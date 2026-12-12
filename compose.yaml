@@ -32,11 +32,11 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Fertiges Image aus der Build-Pipeline (GitHub Actions).
+  # Bestimmte Version: APP_IMAGE_TAG=<hash oder v1.0.0> docker compose up -d
+  # Lokaler Build aus dem Quellcode: siehe compose.build.yaml
   app:
-    build:
-      context: .
-      args:
-        APP_VERSION: ${APP_VERSION:-dev}
+    image: ghcr.io/pdisclaims-code/atl-webapp:${APP_IMAGE_TAG:-latest}
     environment:
       PGHOST: db
       PGPORT: "5432"
