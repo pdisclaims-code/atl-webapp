@@ -89,17 +89,27 @@ Stoppen:
 docker compose down
 ```
 
-## DB-Passwort
+## Daten und DB-Passwort
+
+Die Datenbank speichert ihre Daten (den Besucherzähler) im Docker-Volume `db-data`.
+Die Daten bleiben erhalten, wenn die Container neu starten, aktualisiert oder mit
+`docker compose down` gestoppt werden.
 
 Das Passwort der Datenbank steht nirgends im Repository. Beim ersten Start erzeugt
 der Hilfscontainer `db-secret-init` ein zufälliges Passwort und legt es im
 Docker-Volume `db-secret` ab. Datenbank und App lesen es dort als Datei.
 Bei jedem weiteren Start wird das bestehende Passwort weiterverwendet.
 
-Wichtig: Postgres übernimmt das Passwort nur beim ersten Einrichten seiner Daten.
-Das Passwort-Volume deshalb nie allein löschen, sondern immer zusammen mit den
-DB-Daten:
+Die beiden Volumes gehören zusammen: Postgres übernimmt das Passwort nur beim
+ersten Einrichten seiner Daten. Wird nur `db-secret` gelöscht, entsteht ein neues
+Passwort, das nicht zu den bestehenden Daten passt, und die App kann sich nicht
+mehr an der Datenbank anmelden. Volumes deshalb nie einzeln löschen.
+
+Ganz neu beginnen (löscht Zählerstand und Passwort zusammen):
 
 ```
 docker compose down -v
 ```
+
+In Docker heissen die Volumes `atl-webapp_db-data` und `atl-webapp_db-secret`
+(`docker volume ls`).

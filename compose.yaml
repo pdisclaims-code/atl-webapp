@@ -18,6 +18,10 @@ services:
         fi
     volumes:
       - db-secret:/run/db-secret
+    # Das Postgres-Image verlangt ein Volume für /var/lib/postgresql. Ohne diesen
+    # tmpfs legt Docker bei jedem Start ein neues anonymes Volume an.
+    tmpfs:
+      - /var/lib/postgresql
     # Braucht kein Netz.
     network_mode: none
 
@@ -28,6 +32,9 @@ services:
       POSTGRES_DB: atl
       POSTGRES_PASSWORD_FILE: /run/db-secret/db_password
     volumes:
+      # Ab Postgres 18 liegen die Daten in /var/lib/postgresql/18/docker (PGDATA).
+      # Das Volume gehört deshalb auf /var/lib/postgresql, nicht auf .../data.
+      - db-data:/var/lib/postgresql
       - db-secret:/run/db-secret:ro
     depends_on:
       db-secret-init:
@@ -83,4 +90,7 @@ networks:
     internal: true
 
 volumes:
+  # DB-Daten (Besucherzähler). Übersteht docker compose down.
+  db-data:
+  # DB-Passwort. Gehört zu db-data, nur zusammen löschen (siehe README).
   db-secret:
