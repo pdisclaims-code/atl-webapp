@@ -94,11 +94,23 @@ services:
   # Kein Konto, kein Token, kein offener Port am Rechner (nur ausgehende Verbindung).
   # Bewusst ohne depends_on: app, damit der Tunnel bei einem Neustart der App
   # weiterläuft und die öffentliche URL gleich bleibt.
+  # --metrics 127.0.0.1:20241: feste Adresse für /ready, nur im Container erreichbar.
+  # Ohne Angabe lauscht cloudflared auf allen Schnittstellen, dann könnte die App
+  # die Metriken lesen (/quicktunnel verrät die öffentliche Adresse).
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0
-    command: ["tunnel", "--no-autoupdate", "--url", "http://app:3000"]
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "--url", "http://app:3000"]
     profiles:
       - tunnel
+    # Das Image hat keine Shell und kein wget/curl. "cloudflared tunnel ready" fragt
+    # /ready ab: 200 nur, wenn mindestens eine Verbindung zu Cloudflare aktiv ist.
+    # Prüft nicht, ob die öffentliche Adresse per DNS erreichbar ist (siehe README).
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - frontend
     restart: unless-stopped

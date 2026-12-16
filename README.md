@@ -90,6 +90,41 @@ Hinweise:
 - Der Tunnel erreicht nur die App. Die Datenbank liegt in einem internen Netz
   (`backend`), das nur die App erreicht.
 
+### Toter Tunnel erkennen und beheben
+
+Ein Quick Tunnel kann ohne Vorwarnung ausfallen (im Log z. B. "Tunnel not found").
+Der Container läuft dann weiter, die öffentliche Adresse funktioniert aber nicht mehr.
+
+Erkennen: `cloudflared` hat einen Healthcheck (`cloudflared tunnel ready`). Ohne
+aktive Verbindung zu Cloudflare zeigt
+
+```
+docker compose --profile tunnel ps
+```
+
+bei `cloudflared` den Status "unhealthy". Grenze: Der Healthcheck prüft nur die
+Verbindung zu Cloudflare, nicht, ob die Adresse per DNS erreichbar ist. Mit dem
+Prüf-Job in GitHub Actions fällt ein toter Tunnel zusätzlich bei jedem Push auf
+`main` auf.
+
+Docker startet einen "unhealthy" Container nicht neu. Das wäre hier auch nicht
+hilfreich, denn jeder Neustart bringt eine neue URL.
+
+Beheben (gibt eine neue URL, das DNS kann einige Minuten brauchen):
+
+```
+docker compose --profile tunnel restart cloudflared
+```
+
+Danach die neue URL als Repo-Variable `PUBLIC_URL` für den Prüf-Job setzen:
+
+```
+gh variable set PUBLIC_URL --body "$(docker compose --profile tunnel logs cloudflared | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)"
+```
+
+Zuverlässiger wäre nur ein benannter Tunnel mit eigener Domain. Eine Domain kostet
+Geld und ist deshalb hier nicht vorgesehen.
+
 ## Automatisches Update (optional)
 
 Mit dem Profil `deploy` läuft zusätzlich [Watchtower](https://github.com/nicholas-fedor/watchtower).
@@ -120,6 +155,18 @@ Hinweise:
 
 - Watchtower aktualisiert nur `latest`. Wer mit `APP_IMAGE_TAG` eine bestimmte
   Version startet, bekommt kein automatisches Update.
+- Watchtower tauscht nur das Image der App aus. Änderungen an `compose.yaml`
+  (z. B. neue Healthchecks oder Einstellungen) kommen nicht automatisch auf den
+  Rechner. Dafür braucht es von Hand:
+
+  ```
+  git pull
+  docker compose --profile tunnel --profile deploy up -d
+  ```
+
+  Compose erstellt dabei nur die Container neu, deren Konfiguration sich geändert
+  hat. Ändert sich `cloudflared`, gibt es eine neue Tunnel-URL (dann `PUBLIC_URL`
+  neu setzen, siehe oben).
 - Watchtower braucht Zugriff auf den Docker-Socket und hat damit volle Rechte
   über Docker. Deshalb läuft es nur mit dem Profil `deploy`, und die Version ist
   in `compose.yaml` fest angegeben.
