@@ -80,6 +80,10 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
+    # Nur dieser Container wird von Watchtower aktualisiert (Profil deploy).
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: atl-webapp
     networks:
       - frontend
       - backend
@@ -97,6 +101,37 @@ services:
       - tunnel
     networks:
       - frontend
+    restart: unless-stopped
+
+  # Automatisches Update der App (T5.2, Entscheid: docs/entscheid-deploy.md).
+  # Optional, startet nur mit dem Profil deploy:
+  #   docker compose --profile tunnel --profile deploy up -d
+  # Prüft jede Minute, ob es auf ghcr.io ein neues "latest" gibt, und erstellt
+  # dann nur den App-Container neu. DB und Tunnel fasst Watchtower nie an.
+  watchtower:
+    # Version und Digest fest. Ein Update von Watchtower ist eine bewusste Änderung.
+    image: nickfedor/watchtower:1.25.1@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
+    profiles:
+      - deploy
+    environment:
+      # Nur Container mit Label enable=true (nur app) ...
+      WATCHTOWER_LABEL_ENABLE: "true"
+      # ... und mit scope=atl-webapp. Andere Projekte auf dem Rechner bleiben unberührt.
+      WATCHTOWER_SCOPE: atl-webapp
+      # depends_on (app -> db) nicht auswerten, damit die DB nie neu startet.
+      WATCHTOWER_USE_COMPOSE_DEPENDS_ON: "false"
+      # Jede Minute nach einem neuen Image fragen (Standard: 24 h).
+      WATCHTOWER_POLL_INTERVAL: "60"
+      # Erste Prüfung sofort beim Start.
+      WATCHTOWER_UPDATE_ON_START: "true"
+      # Altes App-Image nach erfolgreichem Update löschen. Jede Version bleibt
+      # auf ghcr.io erhalten (Tag = Commit-Hash), zurück mit APP_IMAGE_TAG.
+      WATCHTOWER_CLEANUP: "true"
+      TZ: Europe/Zurich
+    # Nötig, um Container neu zu erstellen. Gibt volle Rechte über Docker,
+    # deshalb nur im Profil deploy. Kein Registry-Login: das Image ist öffentlich.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
 networks:
