@@ -38,6 +38,11 @@ Die App bietet `GET /health`:
 Die Antwort enthält bewusst keine Fehlerdetails und keine Version. `/health`
 zählt keinen Besucher.
 
+Zusätzlich liefert `GET /version` nur den Commit-Hash als Text (z. B. `855ad9f`),
+ohne Zugriff auf die Datenbank und ohne Besucher zu zählen. Der Prüf-Job in
+GitHub Actions nutzt ihn (siehe «Automatisches Update»). Beide Endpunkte senden
+`Cache-Control: no-store`, damit keine alte Antwort zwischengespeichert wird.
+
 Docker prüft beide Container regelmässig:
 
 - `db` mit `pg_isready` (alle 5 s)
@@ -172,6 +177,28 @@ Hinweise:
   in `compose.yaml` fest angegeben.
 - Zurück auf eine frühere Version: `APP_IMAGE_TAG=<Commit-Hash> docker compose up -d`.
   Jede Version bleibt auf ghcr.io erhalten.
+- Die App beendet sich bei SIGTERM sauber (laufende Anfragen fertig, DB-Verbindungen
+  schliessen, spätestens nach 5 s). Ein Update unterbricht die App deshalb nur kurz.
+
+### Prüf-Job in GitHub Actions
+
+Nach jedem Push auf den Branch `main` prüft der Job «Live-Prüfung über die
+öffentliche Adresse» von aussen, ob die neue Version live ist:
+
+1. Er ruft höchstens 5 Minuten lang alle 10 s `<PUBLIC_URL>/version` auf, bis der
+   neue Commit-Hash erscheint.
+2. Danach muss `<PUBLIC_URL>/health` den Status `200` liefern.
+
+Sonst wird der Job rot. Er ruft `/` nie auf, damit der Besucherzähler nicht
+steigt. Bei Tags (`v*`) und Pull Requests läuft er nicht. Er läuft auf einem
+Runner von GitHub, ohne Rechte und ohne Secrets.
+
+`PUBLIC_URL` ist eine Repo-Variable (kein Secret) mit der aktuellen Tunnel-URL.
+Setzen oder nach einem Neustart des Tunnels nachführen:
+
+```
+gh variable set PUBLIC_URL --body "$(docker compose --profile tunnel logs cloudflared | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)"
+```
 
 ## Lokal aus dem Quellcode bauen
 

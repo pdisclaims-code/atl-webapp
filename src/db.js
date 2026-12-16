@@ -51,4 +51,9 @@ async function dbPruefen() {
   await pool.query("SELECT 1");
 }
 
-module.exports = { besucherZaehlen, dbPruefen };
+// Schliesst alle DB-Verbindungen, beim Beenden der App.
+async function dbSchliessen() {
+  await pool.end();
+}
+
+module.exports = { besucherZaehlen, dbPruefen, dbSchliessen };

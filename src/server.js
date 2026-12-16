@@ -1,5 +1,5 @@
 const express = require("express");
-const { besucherZaehlen, dbPruefen } = require("./db");
+const { besucherZaehlen, dbPruefen, dbSchliessen } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -37,7 +37,9 @@ app.get("/", async (req, res) => {
 
 // Healthcheck für Docker: 200 "ok", wenn App und DB laufen, sonst 503.
 // Bewusst ohne Fehlerdetails und Version. Zählt keinen Besucher.
+// no-store: Eine zwischengespeicherte 200 würde einen Fehler verdecken.
 app.get("/health", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     await dbPruefen();
     res.status(200).type("text").send("ok");
@@ -47,6 +49,40 @@ app.get("/health", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+// Nur der Commit-Hash, für den Prüf-Job in GitHub Actions.
+// Kein DB-Zugriff, zählt keinen Besucher. Der Hash steht ohnehin auf der Startseite.
+app.get("/version", (req, res) => {
+  res.set("Cache-Control", "no-store").type("text").send(VERSION);
+});
+
+const server = app.listen(PORT, () => {
   console.log(`Server läuft auf http://localhost:${PORT}`);
 });
+
+// Sauber beenden bei SIGTERM (docker stop, Watchtower) und SIGINT (Ctrl+C).
+// Nötig, weil Node im Container als PID 1 läuft: Ohne eigenen Handler ignoriert
+// Linux SIGTERM, und Docker beendet die App erst nach dem Timeout hart.
+let beendetSich = false;
+function beenden(signal) {
+  if (beendetSich) return;
+  beendetSich = true;
+  console.log(`${signal} erhalten, App wird beendet.`);
+
+  // Keine neuen Verbindungen, laufende Anfragen fertig, dann DB schliessen.
+  server.close(async () => {
+    try {
+      await dbSchliessen();
+    } catch (err) {
+      console.error("DB-Verbindungen nicht sauber geschlossen:", err.message);
+    }
+    process.exit(0);
+  });
+
+  // Notbremse: Hängt eine Verbindung, nach 5 s alle kappen und beenden.
+  setTimeout(() => {
+    server.closeAllConnections();
+    process.exit(0);
+  }, 5000).unref();
+}
+process.on("SIGTERM", beenden);
+process.on("SIGINT", beenden);

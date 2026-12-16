@@ -29,6 +29,9 @@ jobs:
     permissions:
       contents: read   # Code auschecken
       packages: write  # Image nach ghcr.io pushen
+    # Kurzer Hash für den Prüf-Job.
+    outputs:
+      short_sha: ${{ steps.vars.outputs.short_sha }}
     steps:
       - name: Code holen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,3 +80,50 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Prüft nach dem Build, ob die neue Version über die öffentliche Adresse live ist
+  # (Watchtower holt das Image, siehe docs/entscheid-deploy.md).
+  # Nur bei Push auf den Branch main: bei Tags ändert sich latest nicht, bei PRs
+  # wird nichts gepusht. Läuft auf einem Runner von GitHub, ohne Rechte und Secrets.
+  # Ruft nur /version und /health auf, nie / (sonst steigt der Besucherzähler).
+  pruefen:
+    name: Live-Prüfung über die öffentliche Adresse
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 7
+    env:
+      # Repo-Variable (kein Secret): aktuelle Tunnel-URL, siehe README.
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      ERWARTET: ${{ needs.build.outputs.short_sha }}
+    steps:
+      - name: Neue Version live und /health = 200
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "::error::Repo-Variable PUBLIC_URL fehlt. Setzen mit: gh variable set PUBLIC_URL --body https://…trycloudflare.com"
+            exit 1
+          fi
+          url="${PUBLIC_URL%/}"
+
+          # Höchstens 5 Minuten, alle 10 s. Die Antwort kommt aus dem Internet:
+          # nur Kleinbuchstaben und Ziffern, höchstens 40 Zeichen ins Log.
+          ende=$(( $(date +%s) + 300 ))
+          live=""
+          while [ "$(date +%s)" -lt "$ende" ]; do
+            live=$(curl -fsS --max-time 10 "$url/version" 2>/dev/null | head -c 40 | tr -cd 'a-z0-9') || true
+            [ "$live" = "$ERWARTET" ] && break
+            sleep 10
+          done
+          if [ "$live" != "$ERWARTET" ]; then
+            echo "::error::Nach 5 Minuten nicht live: erwartet $ERWARTET, gelesen '${live:-keine Antwort}'"
+            exit 1
+          fi
+          echo "Version $ERWARTET ist live."
+
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url/health") || true
+          if [ "$code" != "200" ]; then
+            echo "::error::/health liefert $code statt 200"
+            exit 1
+          fi
+          echo "/health liefert 200."
