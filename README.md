@@ -90,6 +90,42 @@ Hinweise:
 - Der Tunnel erreicht nur die App. Die Datenbank liegt in einem internen Netz
   (`backend`), das nur die App erreicht.
 
+## Automatisches Update (optional)
+
+Mit dem Profil `deploy` läuft zusätzlich [Watchtower](https://github.com/nicholas-fedor/watchtower).
+Es prüft jede Minute, ob es auf ghcr.io ein neues `latest` gibt, und erstellt dann
+nur den App-Container mit dem neuen Image neu. Datenbank und Tunnel laufen weiter,
+die öffentliche URL bleibt gleich. Das alte App-Image wird danach gelöscht.
+Warum Watchtower und kein Self-hosted Runner: siehe `docs/entscheid-deploy.md`.
+
+Starten (mit Tunnel):
+
+```
+docker compose --profile tunnel --profile deploy up -d
+```
+
+Log anzeigen:
+
+```
+docker compose logs watchtower
+```
+
+Stoppen (beide Profile angeben, sonst laufen Tunnel oder Watchtower weiter):
+
+```
+docker compose --profile tunnel --profile deploy down
+```
+
+Hinweise:
+
+- Watchtower aktualisiert nur `latest`. Wer mit `APP_IMAGE_TAG` eine bestimmte
+  Version startet, bekommt kein automatisches Update.
+- Watchtower braucht Zugriff auf den Docker-Socket und hat damit volle Rechte
+  über Docker. Deshalb läuft es nur mit dem Profil `deploy`, und die Version ist
+  in `compose.yaml` fest angegeben.
+- Zurück auf eine frühere Version: `APP_IMAGE_TAG=<Commit-Hash> docker compose up -d`.
+  Jede Version bleibt auf ghcr.io erhalten.
+
 ## Lokal aus dem Quellcode bauen
 
 ```

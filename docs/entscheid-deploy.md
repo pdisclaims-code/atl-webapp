@@ -69,5 +69,5 @@ Die schwächere Nachweisbarkeit gleicht der Prüf-Job aus. Er prüft von aussen
   Neustart von Docker oder des Macs gibt es eine neue URL. Die Variable muss dann
   von Hand angepasst werden, sonst schlägt der Prüf-Job fehl. Das Deployment
   selbst funktioniert trotzdem.
-- Zwischen Push und neuer Version vergehen einige Minuten (Build plus Abfrage-
-  Intervall von Watchtower).
+- Zwischen Push und neuer Version vergehen einige Minuten (Build plus
+  Abfrage-Intervall von Watchtower).
