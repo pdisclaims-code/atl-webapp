@@ -1,8 +1,12 @@
 # Abhängigkeiten
 node_modules/
 
-# Lokale Secrets
+# Lokale Secrets (das Projekt braucht keine .env, siehe README)
 .env
+.env.*
+
+# Persönliche lokale Einstellungen von Claude Code
+.claude/settings.local.json
 
 # macOS
 .DS_Store
