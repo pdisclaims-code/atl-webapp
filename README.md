@@ -26,6 +26,35 @@ Bestimmte Version starten (Commit-Hash oder Versions-Tag, z. B. `v1.0.0`):
 APP_IMAGE_TAG=v1.0.0 docker compose up -d
 ```
 
+## Healthcheck
+
+Die App bietet `GET /health`:
+
+| Zustand | Antwort |
+|---|---|
+| App und Datenbank erreichbar | `200` mit Text `ok` |
+| Datenbank nicht erreichbar | `503` mit Text `nicht ok` |
+
+Die Antwort enthält bewusst keine Fehlerdetails und keine Version. `/health`
+zählt keinen Besucher.
+
+Docker prüft beide Container regelmässig:
+
+- `db` mit `pg_isready` (alle 5 s)
+- `app` mit einem Aufruf von `/health` (alle 10 s)
+
+Die App startet erst, wenn die Datenbank "healthy" ist. Status anzeigen:
+
+```
+docker compose ps
+```
+
+Docker startet einen Container mit Status "unhealthy" **nicht** automatisch neu.
+Der Status zeigt nur an, dass etwas nicht stimmt. Fällt die Datenbank aus, wird
+die App nach etwa 30 s "unhealthy" und läuft weiter. Ist die Datenbank wieder da,
+wird die App von selbst wieder "healthy". Neu gestartet wird ein Container nur,
+wenn sein Prozess beendet wird (`restart: unless-stopped`).
+
 ## Öffentlich erreichbar (optional)
 
 Standardmässig ist die App nur lokal unter http://localhost:3000 erreichbar.

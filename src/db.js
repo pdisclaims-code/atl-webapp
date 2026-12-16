@@ -45,4 +45,10 @@ async function besucherZaehlen() {
   return ergebnis.rows[0].anzahl;
 }
 
-module.exports = { besucherZaehlen };
+// Prüft nur, ob die DB erreichbar ist. Schreibt nichts und zählt keinen Besucher.
+// Wirft einen Fehler, wenn die DB nicht erreichbar ist.
+async function dbPruefen() {
+  await pool.query("SELECT 1");
+}
+
+module.exports = { besucherZaehlen, dbPruefen };

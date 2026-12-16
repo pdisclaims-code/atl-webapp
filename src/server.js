@@ -1,8 +1,11 @@
 const express = require("express");
-const { besucherZaehlen } = require("./db");
+const { besucherZaehlen, dbPruefen } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Verrät nicht, dass die App mit Express läuft.
+app.disable("x-powered-by");
 
 // Wird beim Docker-Build auf den Commit-Hash gesetzt.
 const VERSION = process.env.APP_VERSION || "dev";
@@ -30,6 +33,18 @@ app.get("/", async (req, res) => {
   <p>${zeile}</p>
 </body>
 </html>`);
+});
+
+// Healthcheck für Docker: 200 "ok", wenn App und DB laufen, sonst 503.
+// Bewusst ohne Fehlerdetails und Version. Zählt keinen Besucher.
+app.get("/health", async (req, res) => {
+  try {
+    await dbPruefen();
+    res.status(200).type("text").send("ok");
+  } catch (err) {
+    console.error("Healthcheck: DB nicht erreichbar:", err.message);
+    res.status(503).type("text").send("nicht ok");
+  }
 });
 
 app.listen(PORT, () => {
