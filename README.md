@@ -14,6 +14,22 @@ GitHub (für amd64 und arm64). Ein Build oder eine Anmeldung ist nicht nötig.
 
 Danach ist die App unter http://localhost:3000 erreichbar.
 
+Port 3000 muss am Rechner frei sein. Ist er belegt, bricht der Start ab
+(Meldung "port is already allocated" oder "address already in use"). Dann
+entweder das Programm auf Port 3000 beenden und `docker compose up -d` erneut
+ausführen (anzeigen unter macOS und Linux mit `lsof -nP -iTCP:3000 -sTCP:LISTEN`)
+oder einen anderen Port nehmen. Dafür im Projektordner die Datei
+`compose.override.yaml` anlegen, Compose liest sie automatisch mit:
+
+```yaml
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:3001:3000"
+```
+
+Die App ist dann unter http://localhost:3001 erreichbar.
+
 Stoppen:
 
 ```

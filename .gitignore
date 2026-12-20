@@ -5,6 +5,9 @@ node_modules/
 .env
 .env.*
 
+# Lokale Anpassung von docker compose (z. B. anderer Port, siehe README)
+compose.override.yaml
+
 # Persönliche lokale Einstellungen von Claude Code
 .claude/settings.local.json
 
