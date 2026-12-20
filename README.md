@@ -14,6 +14,12 @@ GitHub (für amd64 und arm64). Ein Build oder eine Anmeldung ist nicht nötig.
 
 Danach ist die App unter http://localhost:3000 erreichbar.
 
+Stoppen:
+
+```
+docker compose down
+```
+
 Neuere Version holen:
 
 ```
@@ -221,12 +227,6 @@ und `linux/arm64` und pusht es nach `ghcr.io/pdisclaims-code/atl-webapp`:
 
 Der kurze Commit-Hash wird als `APP_VERSION` ins Image geschrieben und in der App angezeigt.
 Die Anmeldung an ghcr.io erfolgt nur mit dem eingebauten `GITHUB_TOKEN`.
-
-Stoppen:
-
-```
-docker compose down
-```
 
 ## Daten und DB-Passwort
 
